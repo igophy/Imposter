@@ -3,6 +3,8 @@ import { CATEGORIES, drawWord, wordsFor } from "./words.js";
 import {
   ACTIVE_PHASES,
   MAX_NAME_LENGTH,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
   TIMER_OPTIONS,
   createRound,
   createTimer,
@@ -22,6 +24,7 @@ const { name: APP_NAME, version: APP_VERSION } = globalThis.IMPOSTOR_INFO;
 const local = safeStorage(() => window.localStorage);
 const session = safeStorage(() => window.sessionStorage);
 const SESSION_KEY = "imposter_session";
+const DEFAULT_PLAYER_COUNT = 4;
 const validNumber = (value, fallback, max = 1_000_000) =>
   Number.isInteger(value) && value >= 0 && value <= max ? value : fallback;
 let savedPlayers = [];
@@ -33,6 +36,7 @@ try {
   /* Ignore invalid data from an older or interrupted session. */
 }
 let draftNames = [...savedPlayers];
+let playerCount = savedPlayers.length || DEFAULT_PLAYER_COUNT;
 let defaultDuration = local.read("imposter_timer", 120);
 if (!TIMER_OPTIONS.includes(defaultDuration)) defaultDuration = 120;
 let round = null;
@@ -112,45 +116,22 @@ function showScreen(id, focus = true) {
   syncWakeLock();
 }
 
-function clampImposterCount() {
-  const playerCount = $("playerCount");
+function renderPlayerSetup() {
+  $("playerCount").value = String(playerCount);
+  $("fewerPlayersBtn").disabled = playerCount === MIN_PLAYERS;
+  $("morePlayersBtn").disabled = playerCount === MAX_PLAYERS;
+
+  const max = getMaxImposters(playerCount);
   const imposters = $("imposterCount");
-  if (playerCount.value && playerCount.validity.valid && imposters.validity.rangeOverflow)
-    imposters.value = imposters.max;
-}
+  imposters.max = String(max);
+  if (imposters.validity.rangeOverflow) imposters.value = String(max);
+  $("imposterHelp").textContent =
+    max === 1
+      ? "Med 3–6 spillere brukes én impostor."
+      : `Med ${playerCount} spillere kan dere bruke opptil ${max} impostorer.`;
 
-function updateSetup({ clampImposters = true } = {}) {
-  const count = Number($("playerCount").value);
-  if (Number.isInteger(count) && count >= 3 && count <= 15) {
-    const max = getMaxImposters(count);
-    $("imposterCount").max = String(max);
-    if (clampImposters) clampImposterCount();
-    $("imposterHelp").textContent =
-      max === 1
-        ? "Med 3–6 spillere brukes én impostor."
-        : `Med ${count} spillere kan dere bruke opptil ${max} impostorer.`;
-  } else {
-    $("imposterHelp").textContent = "Velg mellom 3 og 15 spillere.";
-  }
-  $("wordCount").textContent =
-    `${wordsFor($("categorySelect").value).length} ord. Ingen gjentakelser før kategorien er brukt opp.`;
-  const canQuickStart = savedPlayers.length === count && count >= 3;
-  $("quickStartBtn").hidden = !canQuickStart;
-  $("goToNamesBtn").textContent = canQuickStart ? "Endre spillere" : "Skriv inn navn";
-  $("goToNamesBtn").classList.toggle("secondary", canQuickStart);
-  const next = validNumber(local.read("imposter_round", 0), 0) + 1;
-  $("roundBadge").textContent = next > 1 ? `Runde ${next}` : "Ny runde";
-}
-
-function goToNames() {
-  const count = Number($("playerCount").value);
-  const imposters = Number($("imposterCount").value);
-  if (!Number.isInteger(count) || count < 3 || count > 15)
-    return toast("Velg mellom 3 og 15 spillere.");
-  if (!Number.isInteger(imposters) || imposters < 1 || imposters > getMaxImposters(count))
-    return toast("Velg gyldig antall impostorer.");
-  $("nameInputs").replaceChildren();
-  for (let i = 0; i < count; i++) {
+  const fields = document.createDocumentFragment();
+  for (let i = 0; i < playerCount; i++) {
     const field = document.createElement("div");
     field.className = "name-field";
     const label = document.createElement("label");
@@ -161,22 +142,55 @@ function goToNames() {
     input.name = `player-${i}`;
     input.type = "text";
     input.autocomplete = "off";
+    input.autocapitalize = "words";
+    input.required = true;
     input.maxLength = MAX_NAME_LENGTH;
-    input.enterKeyHint = i === count - 1 ? "done" : "next";
+    input.enterKeyHint = i === playerCount - 1 ? "done" : "next";
     input.value = draftNames[i] || "";
     input.addEventListener("input", () => {
       draftNames[i] = input.value;
+      input.removeAttribute("aria-invalid");
     });
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && i < count - 1) {
+      if (event.key === "Enter" && i < playerCount - 1) {
         event.preventDefault();
         $(`player-${i + 1}`).focus();
       }
     });
     field.append(label, input);
-    $("nameInputs").append(field);
+    fields.append(field);
   }
-  showScreen("names");
+  $("nameInputs").replaceChildren(fields);
+  setSetupError();
+}
+
+function changePlayerCount(delta) {
+  playerCount = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, playerCount + delta));
+  renderPlayerSetup();
+}
+
+function updateWordCount() {
+  $("wordCount").textContent =
+    `${wordsFor($("categorySelect").value).length} ord. Ingen gjentakelser før kategorien er brukt opp.`;
+}
+
+function setSetupError(text = "") {
+  const error = $("setupError");
+  error.textContent = text;
+  error.hidden = !text;
+}
+
+function startFromSetup(event) {
+  event.preventDefault();
+  const inputs = [...$("nameInputs").querySelectorAll("input")];
+  const empty = inputs.filter((input) => !input.value.trim());
+  if (empty.length) {
+    empty.forEach((input) => input.setAttribute("aria-invalid", "true"));
+    setSetupError("Skriv inn navn på alle spillerne.");
+    empty[0].focus();
+    return;
+  }
+  startNewRound(inputs.map((input) => input.value));
 }
 
 function startNewRound(players) {
@@ -205,7 +219,8 @@ function startNewRound(players) {
     prepareHandoff();
     haptic();
   } catch (error) {
-    toast(error.message);
+    if ($("setup").hidden) toast(error.message);
+    else setSetupError(error.message);
   }
 }
 
@@ -458,10 +473,10 @@ function showResult() {
 }
 
 function editSetup() {
-  if (isRoundActive()) return;
+  if (round?.phase !== "result") return;
   round = null;
   saveSession();
-  updateSetup();
+  renderPlayerSetup();
   showScreen("setup");
 }
 
@@ -531,13 +546,16 @@ function bindTouchZoom() {
         lastTap &&
         event.timeStamp - lastTap.time <= tapInterval &&
         touchDistance(lastTap.point, point) <= 24;
+      const step = event.target.closest?.("#fewerPlayersBtn, #morePlayersBtn");
+      const repeatedStep = step && step === lastTap?.step;
       start = null;
-      lastTap = { point, time: event.timeStamp };
+      lastTap = { point, time: event.timeStamp, step };
       if (!repeated) return;
 
       // iOS can recognize double-tap zoom even with touch-action: manipulation.
       event.preventDefault();
       if (secretVisible && event.composedPath().includes($("toggleRevealBtn"))) hideSecret();
+      if (repeatedStep) step.click();
     },
     { capture: true, passive: false }
   );
@@ -545,18 +563,13 @@ function bindTouchZoom() {
 
 function bindEvents() {
   bindTouchZoom();
-  $("playerCount").addEventListener("input", () => updateSetup({ clampImposters: false }));
-  $("playerCount").addEventListener("change", clampImposterCount);
-  $("categorySelect").addEventListener("change", () => updateSetup({ clampImposters: false }));
-  $("goToNamesBtn").addEventListener("click", goToNames);
-  $("backToSetupBtn").addEventListener("click", () => showScreen("setup"));
-  $("quickStartBtn").addEventListener("click", () =>
-    startNewRound(draftNames.slice(0, savedPlayers.length))
-  );
-  $("namesForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    startNewRound([...$("nameInputs").querySelectorAll("input")].map((input) => input.value));
+  $("fewerPlayersBtn").addEventListener("click", () => changePlayerCount(-1));
+  $("morePlayersBtn").addEventListener("click", () => changePlayerCount(1));
+  $("categorySelect").addEventListener("change", updateWordCount);
+  $("setupForm").addEventListener("input", () => {
+    if (!$("setupError").hidden) setSetupError();
   });
+  $("setupForm").addEventListener("submit", startFromSetup);
   $("confirmPlayerBtn").addEventListener("click", confirmPlayer);
   $("nextPlayerBtn").addEventListener("click", nextPlayer);
   $("goToVoteBtn").addEventListener("click", goToVote);
@@ -648,10 +661,10 @@ function bindEvents() {
     savedPlayers = [];
     draftNames = [];
     round = null;
-    $("playerCount").value = "4";
+    playerCount = DEFAULT_PLAYER_COUNT;
     $("imposterCount").value = "1";
     saveSession();
-    updateSetup();
+    renderPlayerSetup();
     $("settingsDialog").close();
     showScreen("setup");
     toast("Lagrede navn er slettet.");
@@ -672,7 +685,7 @@ function bindEvents() {
     round = null;
     saveSession();
     $("endRoundDialog").close();
-    updateSetup();
+    renderPlayerSetup();
     showScreen("setup");
   });
 }
@@ -686,26 +699,27 @@ function init() {
   });
   const category = local.read("imposter_category", "Blandet");
   $("categorySelect").value = CATEGORIES.includes(category) ? category : "Blandet";
-  $("playerCount").value = String(savedPlayers.length || 4);
   $("imposterCount").value = String(
     validNumber(local.read("imposter_imposter_count", 1), 1, 3) || 1
   );
   $("appVersion").textContent = `${APP_NAME} · Versjon ${APP_VERSION}`;
-  updateSetup();
-  bindEvents();
   const restored = restoreSession(session.read(SESSION_KEY));
-  if (!restored) {
-    session.remove(SESSION_KEY);
-    showScreen("setup", false);
-  } else {
+  if (restored) {
     ({ round, timer } = restored);
     // The tab's round is authoritative even if device-wide preferences were cleared or changed in another tab.
     savedPlayers = [...round.players];
     draftNames = [...round.players];
-    $("playerCount").value = String(round.players.length);
+    playerCount = round.players.length;
     $("imposterCount").value = String(round.imposterCount);
     $("categorySelect").value = round.category;
-    updateSetup();
+  }
+  renderPlayerSetup();
+  updateWordCount();
+  bindEvents();
+  if (!restored) {
+    session.remove(SESSION_KEY);
+    showScreen("setup", false);
+  } else {
     if (["handoff", "reveal"].includes(round.phase)) prepareHandoff();
     else {
       if (round.phase === "play") {

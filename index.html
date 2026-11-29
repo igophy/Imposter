@@ -23,60 +23,78 @@
     <main>
       <section id="setup" class="screen" aria-labelledby="setupTitle">
         <div class="topline">
-          <span class="badge">🎭 Impostor</span><span class="badge" id="roundBadge">Ny runde</span>
+          <span class="badge">🎭 Impostor</span>
+          <div class="header-actions">
+            <button
+              class="secondary icon-button"
+              type="button"
+              aria-label="Slik spiller dere"
+              title="Slik spiller dere"
+              data-rules
+            >
+              ?
+            </button>
+            <button
+              class="secondary icon-button"
+              type="button"
+              aria-label="Innstillinger"
+              title="Innstillinger"
+              data-settings
+            >
+              ⚙︎
+            </button>
+          </div>
         </div>
         <div class="stack center">
           <h1 id="setupTitle" tabindex="-1">Impostor</h1>
           <p>Én telefon. Ett hemmelig ord. Hvem bløffer?</p>
         </div>
-        <div class="stack">
-          <label for="playerCount">Antall spillere</label
-          ><input
-            id="playerCount"
-            type="number"
-            min="3"
-            max="15"
-            step="1"
-            value="4"
-            inputmode="numeric"
-          />
-          <label for="imposterCount">Antall impostorer</label
-          ><input
-            id="imposterCount"
-            type="number"
-            min="1"
-            max="1"
-            step="1"
-            value="1"
-            inputmode="numeric"
-            aria-describedby="imposterHelp"
-          />
-          <p class="small" id="imposterHelp"></p>
-          <label for="categorySelect">Kategori</label
-          ><select id="categorySelect" aria-describedby="wordCount"></select>
-          <p class="small" id="wordCount"></p>
-        </div>
-        <div class="spacer"></div>
-        <div class="stack">
-          <button id="quickStartBtn" class="success" type="button" hidden>
-            Start med samme gjeng</button
-          ><button id="goToNamesBtn" type="button">Skriv inn navn</button>
-          <div class="row">
-            <button class="ghost" type="button" data-rules>Slik spiller dere</button
-            ><button class="ghost" type="button" data-settings>Innstillinger</button>
+        <form id="setupForm" class="stack setup-form" novalidate>
+          <div class="stack">
+            <p class="setup-label" id="playerCountLabel">Antall spillere</p>
+            <div class="player-stepper" role="group" aria-labelledby="playerCountLabel">
+              <button
+                id="fewerPlayersBtn"
+                class="secondary"
+                type="button"
+                aria-label="Færre spillere"
+              >
+                −
+              </button>
+              <output id="playerCount">4</output>
+              <button
+                id="morePlayersBtn"
+                class="secondary"
+                type="button"
+                aria-label="Flere spillere"
+              >
+                +
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
-      <section id="names" class="screen" aria-labelledby="namesTitle" hidden>
-        <div class="topline">
-          <span class="badge">👥 Spillere</span
-          ><button id="backToSetupBtn" class="secondary compact" type="button">Tilbake</button>
-        </div>
-        <h2 id="namesTitle" tabindex="-1">Hvem er med?</h2>
-        <p>Navn huskes på denne enheten. Tomme felt får navn som «Spiller 1».</p>
-        <form id="namesForm" class="stack">
-          <div id="nameInputs" class="names"></div>
-          <button id="startGameBtn" class="success" type="submit">Del ut roller</button>
+          <div class="stack" role="group" aria-labelledby="namesLabel">
+            <p class="setup-label" id="namesLabel">Spillernavn</p>
+            <div id="nameInputs" class="names"></div>
+          </div>
+          <div class="stack">
+            <label for="imposterCount">Antall impostorer</label
+            ><input
+              id="imposterCount"
+              type="number"
+              min="1"
+              max="1"
+              step="1"
+              value="1"
+              inputmode="numeric"
+              aria-describedby="imposterHelp"
+            />
+            <p class="small" id="imposterHelp"></p>
+            <label for="categorySelect">Kategori</label
+            ><select id="categorySelect" aria-describedby="wordCount"></select>
+            <p class="small" id="wordCount"></p>
+          </div>
+          <p id="setupError" class="small setup-error" role="alert" hidden></p>
+          <button id="startGameBtn" class="success" type="submit">Start spill</button>
         </form>
       </section>
       <section id="handoff" class="screen" aria-labelledby="handoffTitle" hidden>
@@ -176,8 +194,30 @@
       </section>
       <section id="result" class="screen" aria-labelledby="resultTitle" hidden>
         <div class="topline">
-          <span class="badge" id="resultRound"></span
-          ><span class="badge" id="resultCategory"></span>
+          <div class="round-meta">
+            <span class="badge" id="resultRound"></span
+            ><span class="badge" id="resultCategory"></span>
+          </div>
+          <div class="header-actions">
+            <button
+              class="secondary icon-button"
+              type="button"
+              aria-label="Slik spiller dere"
+              title="Slik spiller dere"
+              data-rules
+            >
+              ?
+            </button>
+            <button
+              class="secondary icon-button"
+              type="button"
+              aria-label="Innstillinger"
+              title="Innstillinger"
+              data-settings
+            >
+              ⚙︎
+            </button>
+          </div>
         </div>
         <div class="stack center">
           <h2 id="resultTitle" tabindex="-1"></h2>
@@ -193,12 +233,9 @@
           <p id="resultSuspects" class="small"></p>
         </div>
         <div class="spacer"></div>
-        <button id="samePlayersBtn" class="success" type="button">Ny runde med samme gjeng</button
-        ><button id="editSetupBtn" class="secondary" type="button">Endre oppsett</button>
-        <div class="row">
-          <button class="ghost" type="button" data-rules>Spilleregler</button
-          ><button class="ghost" type="button" data-settings>Innstillinger</button>
-        </div>
+        <button id="samePlayersBtn" class="success" type="button">
+          Ny runde med samme spillere</button
+        ><button id="editSetupBtn" class="secondary" type="button">Endre spillere</button>
       </section>
     </main>
     <dialog id="rulesDialog" aria-labelledby="rulesTitle">

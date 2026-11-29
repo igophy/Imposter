@@ -1,6 +1,8 @@
 import { categoriesForWord } from "./words.js";
 
 export const MAX_NAME_LENGTH = 40;
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 15;
 export const TIMER_OPTIONS = [0, 60, 120, 180, 300];
 export const ACTIVE_PHASES = ["handoff", "reveal", "play", "vote"];
 
@@ -9,7 +11,7 @@ export function getMaxImposters(count) {
 }
 
 export function playerNames(values) {
-  if (!Array.isArray(values) || values.length < 3 || values.length > 15) {
+  if (!Array.isArray(values) || values.length < MIN_PLAYERS || values.length > MAX_PLAYERS) {
     throw new Error("Velg mellom 3 og 15 spillere.");
   }
   const names = values.map((value, index) => {
