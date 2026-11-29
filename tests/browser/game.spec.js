@@ -145,8 +145,9 @@ test("a round timer change survives reload and leaves the next round's standard 
   const timer = page.locator("#timerSelect");
   await expect(timer).toHaveValue("180");
   await timer.selectOption("60");
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const saved = JSON.parse(sessionStorage.getItem("imposter_session"));
+    if (!saved) return;
     saved.timer.remainingMs = 30_000;
     sessionStorage.setItem("imposter_session", JSON.stringify(saved));
   });
