@@ -23,7 +23,6 @@
     <main>
       <section id="setup" class="screen" aria-labelledby="setupTitle">
         <div class="topline">
-          <span class="badge">🎭 Impostor</span>
           <div class="header-actions">
             <button
               class="secondary icon-button"
@@ -132,9 +131,6 @@
       </section>
       <section id="play" class="screen" aria-labelledby="playTitle" hidden>
         <div class="topline round-header">
-          <div class="round-meta">
-            <span class="badge" id="playRound"></span><span class="badge" id="categoryBadge"></span>
-          </div>
           <button id="endRoundBtn" class="secondary compact" type="button" data-end-round>
             Avslutt runden
           </button>
@@ -194,10 +190,6 @@
       </section>
       <section id="result" class="screen" aria-labelledby="resultTitle" hidden>
         <div class="topline">
-          <div class="round-meta">
-            <span class="badge" id="resultRound"></span
-            ><span class="badge" id="resultCategory"></span>
-          </div>
           <div class="header-actions">
             <button
               class="secondary icon-button"
@@ -286,8 +278,7 @@
       </select>
       <div class="stack">
         <h3>På denne enheten</h3>
-        <p class="small" id="storageStatus">Navn og innstillinger lagres bare på denne enheten.</p>
-        <button id="forgetPlayersBtn" class="secondary" type="button">Slett lagrede navn</button>
+        <p class="small" id="storageStatus">Innstillinger lagres på denne enheten.</p>
       </div>
       <div class="stack">
         <h3>Hjemskjerm og oppdateringer</h3>
@@ -299,9 +290,7 @@
     </dialog>
     <dialog id="endRoundDialog" aria-labelledby="endRoundTitle">
       <h2 id="endRoundTitle">Avslutte runden?</h2>
-      <p>
-        Runden avsluttes uten å vise ord eller roller. Navn og oppsett beholdes til neste runde.
-      </p>
+      <p>Hemmeligheten forblir skjult. Du kommer tilbake til oppsettet med tomme navnefelt.</p>
       <button id="confirmEndRoundBtn" type="button">Avslutt runden</button
       ><button class="secondary" type="button" data-close-dialog autofocus>
         Fortsett å spille

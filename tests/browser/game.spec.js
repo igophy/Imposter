@@ -16,6 +16,7 @@ for (const [count, imposters] of [
     const roles = await dealRoles(page, count);
     expect(roles.imposters).toHaveLength(imposters);
     await expect(page.locator("#play")).toBeVisible();
+    await expect(page.locator("#play .topline .badge")).toHaveCount(0);
     await page.locator("#goToVoteBtn").click();
     await expect(page.locator("#showResultBtn")).toBeDisabled();
     if (count === 15) {
@@ -31,6 +32,7 @@ for (const [count, imposters] of [
       await page.locator("#votePlayers input").nth(index).check();
     await page.locator("#showResultBtn").click();
     await expect(page.locator("#resultTitle")).toHaveText("Spillerne vant!");
+    await expect(page.locator("#result .topline .badge")).toHaveCount(0);
     await expect(page.locator("#resultWord")).toHaveText(new RegExp(roles.word, "i"));
     await page.locator("#samePlayersBtn").click();
     await expect(page.locator("#handoff")).toBeVisible();
@@ -125,10 +127,10 @@ test("the host can reach the end button from every active screen", async ({ page
   await expect(dialog).toBeVisible();
   await page.locator("#confirmEndRoundBtn").click();
   await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#player-0")).toHaveValue("");
   await page.reload();
-  await expect(page.locator("#player-0")).toHaveValue("Ada");
-  await page.locator("#startGameBtn").click();
-  await expect(page.locator("#handoffName")).toHaveText("Ada");
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#player-0")).toHaveValue("");
 });
 
 test("a round timer change survives reload and leaves the next round's standard intact", async ({
@@ -239,7 +241,7 @@ test("settings and rules start at their headings after a mobile tap", async ({ p
   const top = page.locator("#setup .topline");
   await expect(top.getByRole("button", { name: "Innstillinger" })).toBeInViewport({ ratio: 1 });
   await expect(top.getByRole("button", { name: "Slik spiller dere" })).toBeInViewport({ ratio: 1 });
-  await expect(top.locator("#roundBadge")).toHaveCount(0);
+  await expect(top.locator(".badge")).toHaveCount(0);
   await page.locator("#setup [data-settings]").tap();
   await expect(page.locator("#settingsTitle")).toBeFocused();
   await expect(page.locator("#themeSelect")).toHaveValue("auto");
@@ -279,15 +281,42 @@ test("setup requires a name for each player", async ({ page }) => {
   await expect(page.locator("#handoffName")).toHaveText("Ada");
 });
 
-test("setup prefills players saved by previous versions", async ({ page }) => {
+test("a fresh opening starts blank even with a previous round and legacy names", async ({
+  page
+}) => {
   await page.goto("/");
+  await newGroup(page, 3, 1, ["Ada", "Bjørn", "Åse"]);
+  await expect(page.locator("#handoffName")).toHaveText("Ada");
+  expect(await page.evaluate(() => localStorage.getItem("imposter_players"))).toBeNull();
   await page.evaluate(() =>
     localStorage.setItem("imposter_players", JSON.stringify(["Ada", "Bjørn", "Åse"]))
   );
-  await page.reload();
-  await expect(page.locator("#playerCount")).toHaveText("3");
-  await expect(page.locator("#player-2")).toHaveValue("Åse");
+  await page.goto("/?fresh");
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#playerCount")).toHaveText("4");
+  const fields = page.locator("#nameInputs input");
+  await expect(fields).toHaveCount(4);
+  expect(await fields.evaluateAll((inputs) => inputs.map((input) => input.value))).toEqual([
+    "",
+    "",
+    "",
+    ""
+  ]);
   await expect(page.locator("#setup [type=submit]")).toHaveText("Start spill");
+  expect(await page.evaluate(() => localStorage.getItem("imposter_players"))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem("imposter_session"))).toBeNull();
+});
+
+test("displayed text cannot be selected and names can still be edited", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#setupTitle").dblclick();
+  expect(await page.evaluate(() => window.getSelection().toString())).toBe("");
+  const field = page.locator("#player-0");
+  await expect(field).toHaveCSS("user-select", "text");
+  await field.fill("Ada");
+  await field.selectText();
+  await page.keyboard.insertText("Åse");
+  await expect(field).toHaveValue("Åse");
 });
 
 test("duplicate names are rejected and HTML-looking names remain plain text", async ({ page }) => {
@@ -407,7 +436,7 @@ test("refresh preserves the round but never reopens a secret", async ({ page }) 
   await page.locator("#toggleRevealBtn").click();
   const firstSecret = await page.locator("#secretBox .secret-word").textContent();
   await page.evaluate(() => {
-    for (const key of ["imposter_players", "imposter_category", "imposter_imposter_count"])
+    for (const key of ["imposter_category", "imposter_imposter_count"])
       localStorage.removeItem(key);
   });
   await page.reload();
@@ -456,8 +485,9 @@ test("the result lets players edit their names after a resumed vote", async ({ p
   await page.locator("#showResultBtn").click();
   await page.getByRole("button", { name: "Endre spillere" }).click();
   await expect(page.locator("#playerCount")).toHaveText("7");
-  await expect(page.locator("#player-0")).toHaveValue("Ada");
-  await page.locator("#player-0").fill("Åse");
+  await expect(page.locator("#player-0")).toHaveValue("");
+  await expect(page.locator("#player-6")).toHaveValue("");
+  await fillPlayerNames(page, ["Åse"]);
   await page.locator("#startGameBtn").click();
   await expect(page.locator("#handoffName")).toHaveText("Åse");
 });
@@ -498,7 +528,7 @@ test("incorrect accusation awards imposters the win, with votes adjustable befor
   await expect(page.locator("#resultTitle")).toHaveText("Impostorene vant!");
 });
 
-test("settings persist and saved group can be forgotten explicitly", async ({ page }) => {
+test("settings persist when the app opens with a blank group", async ({ page }) => {
   await page.goto("/");
   await page.locator("#setup [data-settings]").click();
   await page.locator("#themeSelect").selectOption("dark");
@@ -509,12 +539,9 @@ test("settings persist and saved group can be forgotten explicitly", async ({ pa
   await newGroup(page, 3, 1, ["Ada", "Bjørn", "Åse"]);
   await dealRoles(page, 3);
   await expect(page.locator("#timerDisplay")).toHaveText("01:00");
-  await page.locator("#endRoundBtn").click();
-  await page.locator("#confirmEndRoundBtn").click();
-  await expect(page.locator("#player-0")).toHaveValue("Ada");
-  await page.locator("#setup [data-settings]").click();
-  await page.locator("#forgetPlayersBtn").click();
-  await page.reload();
+  await page.goto("/?reopen");
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("#playerCount")).toHaveText("4");
   await expect(page.locator("#player-0")).toHaveValue("");
 });

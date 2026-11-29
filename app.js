@@ -10,7 +10,6 @@ import {
   createTimer,
   getMaxImposters,
   pauseTimer,
-  playerNames,
   restoreSession,
   roundResult,
   secondsLeft,
@@ -27,16 +26,8 @@ const SESSION_KEY = "imposter_session";
 const DEFAULT_PLAYER_COUNT = 4;
 const validNumber = (value, fallback, max = 1_000_000) =>
   Number.isInteger(value) && value >= 0 && value <= max ? value : fallback;
-let savedPlayers = [];
-try {
-  const saved = local.read("imposter_players", []);
-  if (Array.isArray(saved) && saved.every((name) => typeof name === "string" && name.trim()))
-    savedPlayers = playerNames(saved);
-} catch {
-  /* Ignore invalid data from an older or interrupted session. */
-}
-let draftNames = [...savedPlayers];
-let playerCount = savedPlayers.length || DEFAULT_PLAYER_COUNT;
+let draftNames = [];
+let playerCount = DEFAULT_PLAYER_COUNT;
 let defaultDuration = local.read("imposter_timer", 120);
 if (!TIMER_OPTIONS.includes(defaultDuration)) defaultDuration = 120;
 let round = null;
@@ -207,10 +198,8 @@ function startNewRound(players) {
       number: validNumber(local.read("imposter_round", 0), 0) + 1
     });
     round = nextRound;
-    savedPlayers = [...round.players];
-    draftNames = [...round.players];
+    draftNames = [];
     timer = createTimer(defaultDuration);
-    local.write("imposter_players", savedPlayers);
     local.write("imposter_category", category);
     local.write("imposter_imposter_count", round.imposterCount);
     local.write("imposter_round", round.number);
@@ -332,8 +321,6 @@ function nextPlayer() {
 
 function renderDiscussion() {
   $("starterName").textContent = round.players[round.starterIndex];
-  $("categoryBadge").textContent = round.hintCategory;
-  $("playRound").textContent = `Runde ${round.number}`;
   $("timerSelect").value = String(timer.duration);
   renderTimer();
 }
@@ -451,8 +438,6 @@ function renderResult() {
   $("resultRoleLabel").textContent =
     round.imposterCount === 1 ? "Impostoren var" : "Impostorene var";
   $("resultSuspects").textContent = `Dere valgte: ${result.suspects.join(", ")}`;
-  $("resultCategory").textContent = round.hintCategory;
-  $("resultRound").textContent = `Runde ${round.number}`;
 }
 
 function showResult() {
@@ -472,9 +457,10 @@ function showResult() {
   showScreen("result");
 }
 
-function editSetup() {
-  if (round?.phase !== "result") return;
+function resetToSetup() {
+  clearInterval(timerInterval);
   round = null;
+  draftNames = [];
   saveSession();
   renderPlayerSetup();
   showScreen("setup");
@@ -486,9 +472,8 @@ function openDialog(id) {
     $("themeSelect").value = shell.getTheme();
     $("defaultTimerSelect").value = String(defaultDuration);
     $("storageStatus").textContent = local.available
-      ? "Navn og innstillinger lagres bare på denne enheten."
+      ? "Innstillinger lagres på denne enheten."
       : "Enheten tillater ikke lagring. Dere kan fortsatt spille, men innstillingene kan forsvinne når appen lukkes.";
-    $("forgetPlayersBtn").disabled = !savedPlayers.length;
   }
   $(id).showModal();
 }
@@ -584,7 +569,9 @@ function bindEvents() {
   $("samePlayersBtn").addEventListener("click", () => {
     if (round?.phase === "result") startNewRound(round.players);
   });
-  $("editSetupBtn").addEventListener("click", editSetup);
+  $("editSetupBtn").addEventListener("click", () => {
+    if (round?.phase === "result") resetToSetup();
+  });
   $("timerSelect").addEventListener("change", () => setTimer(Number($("timerSelect").value)));
   $("timerStartBtn").addEventListener("click", toggleTimer);
   $("timerResetBtn").addEventListener("click", () => setTimer(timer.duration));
@@ -655,20 +642,6 @@ function bindEvents() {
     defaultDuration = Number($("defaultTimerSelect").value);
     local.write("imposter_timer", defaultDuration);
   });
-  $("forgetPlayersBtn").addEventListener("click", () => {
-    if (isRoundActive()) return;
-    local.remove("imposter_players");
-    savedPlayers = [];
-    draftNames = [];
-    round = null;
-    playerCount = DEFAULT_PLAYER_COUNT;
-    $("imposterCount").value = "1";
-    saveSession();
-    renderPlayerSetup();
-    $("settingsDialog").close();
-    showScreen("setup");
-    toast("Lagrede navn er slettet.");
-  });
   $("installBtn").addEventListener("click", () => {
     $("settingsDialog").close();
     shell.install();
@@ -681,16 +654,13 @@ function bindEvents() {
     button.addEventListener("click", () => openDialog("endRoundDialog"));
   });
   $("confirmEndRoundBtn").addEventListener("click", () => {
-    clearInterval(timerInterval);
-    round = null;
-    saveSession();
     $("endRoundDialog").close();
-    renderPlayerSetup();
-    showScreen("setup");
+    resetToSetup();
   });
 }
 
 function init() {
+  local.remove("imposter_players");
   CATEGORIES.forEach((category) => {
     const option = document.createElement("option");
     option.value = category;
@@ -703,12 +673,11 @@ function init() {
     validNumber(local.read("imposter_imposter_count", 1), 1, 3) || 1
   );
   $("appVersion").textContent = `${APP_NAME} · Versjon ${APP_VERSION}`;
-  const restored = restoreSession(session.read(SESSION_KEY));
+  const reloading = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  const restored = reloading ? restoreSession(session.read(SESSION_KEY)) : null;
   if (restored) {
     ({ round, timer } = restored);
     // The tab's round is authoritative even if device-wide preferences were cleared or changed in another tab.
-    savedPlayers = [...round.players];
-    draftNames = [...round.players];
     playerCount = round.players.length;
     $("imposterCount").value = String(round.imposterCount);
     $("categorySelect").value = round.category;
