@@ -1,4 +1,4 @@
-import { CATEGORIES, wordsFor } from "./words.js";
+import { categoriesForWord } from "./words.js";
 
 export const MAX_NAME_LENGTH = 40;
 export const TIMER_OPTIONS = [0, 60, 120, 180, 300];
@@ -27,7 +27,7 @@ export function playerNames(values) {
 }
 
 export function createRound(
-  { players, imposterCount, category, word, number = 1 },
+  { players, imposterCount, category, word, number = 1, hintCategory },
   random = Math.random
 ) {
   const names = playerNames(players);
@@ -38,7 +38,8 @@ export function createRound(
   ) {
     throw new Error(`Velg mellom 1 og ${getMaxImposters(names.length)} impostorer.`);
   }
-  if (!CATEGORIES.includes(category) || !wordsFor(category).includes(word)) {
+  const matches = categoriesForWord(word);
+  if (!matches.length || (category !== "Blandet" && !matches.includes(category))) {
     throw new Error("Velg en gyldig kategori og et ord fra kategorien.");
   }
   const indexes = names.map((_, index) => index);
@@ -46,14 +47,21 @@ export function createRound(
     const j = Math.min(i, Math.floor(random() * (i + 1)));
     [indexes[i], indexes[j]] = [indexes[j], indexes[i]];
   }
+  const starterIndex = Math.min(names.length - 1, Math.floor(random() * names.length));
+  if (category !== "Blandet") hintCategory = category;
+  else if (!matches.includes(hintCategory)) {
+    const index = matches.length === 1 ? 0 : Math.floor(random() * matches.length);
+    hintCategory = matches[Math.min(index, matches.length - 1)];
+  }
   return {
     players: names,
     imposterCount,
     category,
+    hintCategory,
     word,
     number,
     imposterIndexes: indexes.slice(0, imposterCount),
-    starterIndex: Math.min(names.length - 1, Math.floor(random() * names.length)),
+    starterIndex,
     currentIndex: 0,
     phase: "handoff",
     suspects: []

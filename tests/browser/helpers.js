@@ -30,6 +30,7 @@ export async function dealRoles(page, count = 4) {
 export async function testSite({ legacy = false } = {}) {
   let version = "1";
   let failAsset = null;
+  let closing;
   const prefix = "/Imposter/";
   const server = http.createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname;
@@ -59,8 +60,6 @@ export async function testSite({ legacy = false } = {}) {
       `;
       if (resource === "/app-info.js")
         body = String(body).replace(/version: "[^"]+"/, `version: "test-${version}"`);
-      // A unique top-level source also makes update checks deterministic across browsers.
-      if (resource === "/sw.js") body = String(body) + `\n// test deployment ${version}\n`;
       response.writeHead(200, { "Content-Type": asset.type, "Cache-Control": "no-store" });
       response.end(body);
     } catch {
@@ -76,9 +75,12 @@ export async function testSite({ legacy = false } = {}) {
       failAsset = failing;
       legacy = false;
     },
-    async close() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
+    close() {
+      if (!closing) {
+        closing = new Promise((resolve) => server.close(resolve));
+        server.closeAllConnections();
+      }
+      return closing;
     }
   };
 }

@@ -12,6 +12,8 @@ Et norsk bløffespill for 3–15 personer som spiller sammen med én telefon. Ap
 
 Med 3–6 spillere brukes én impostor, med 7–9 opptil to og med 10–15 opptil tre. «Ny runde» beholder gjengen og oppsettet; «Endre oppsett» lar dere justere før neste runde.
 
+«Blandet» trekker fra hele ordbanken og viser en kategori ordet tilhører. «Avslutt runden» er tilgjengelig under rolleutdelingen. Endringer på tidsuret i diskusjonen gjelder den runden. Standard tidsur velges i Innstillinger.
+
 ## Personvern og gjenopptakelse
 
 - Navn, oppsett, ordhistorikk og tema lagres lokalt i nettleseren. Ingen data sendes til en spillserver, og appen bruker ingen eksterne fonter eller analyseverktøy.
@@ -34,13 +36,13 @@ npm start
 
 ```sh
 npm test
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:browser
 ```
 
 Enhetstestene dekker blant annet rolleutdeling ved alle støttede gruppestørrelser, vinnerregler, ordstokker, tidsur og feil i lagring. Nettlesertestene dekker hele spillflyten, gjentatt rollevisning, fokusbytte, lange navn og ord, mobilbredder, omspill, gjenopptakelse og offlineoppdateringer i lyst og mørkt tema.
 
-`IMPOSTOR_CHROMIUM_PATH` kan peke på en eksisterende Chromium-installasjon i testmiljøer. CI kjører både enhetstester og nettlesertester ved endringer på `main` og i pull requests. Installasjon og oppførsel på fysisk iPhone og Android må i tillegg kontrolleres på enhetene.
+`IMPOSTOR_CHROMIUM_PATH` kan peke på en eksisterende Chromium-installasjon i testmiljøer. CI kjører enhetstester og nettlesertester i Chromium og WebKit ved endringer på `main` og i pull requests. På fysisk iPhone bør du også sjekke dobbelttrykk og klypezoom, at rollen skjules ved appbytte, og at appen kan åpnes fra hjemskjermen i flymodus etter første innlasting.
 
 ## Kode
 
@@ -57,7 +59,7 @@ Enhetstestene dekker blant annet rolleutdeling ved alle støttede gruppestørrel
 
 ## Publisering og oppdatering
 
-1. Endre `version` i `app-info.js` ved hver publisering. Publiser alle kildefiler og ikoner samlet. Service workeren beholder klassisk registrering slik at også tidligere installerte utgaver kan hente oppdateringen.
+1. Øk `version` i `app-info.js` når du endrer offlinefilene. GitHub Actions sjekker dette mot basisversjonen i pull requests og ved push til `main`. Publiser alle kildefiler og ikoner samlet. Service workeren beholder klassisk registrering slik at også tidligere installerte utgaver kan hente oppdateringen.
 2. Den nye service workeren laster ned hele offlinepakken. En feil i nedlastingen avviser installasjonen og beholder gjeldende pakke.
 3. En ferdig nedlastet oppdatering venter. Meldingen vises når ingen runde pågår. Bare et eksplisitt trykk på «Oppdater» aktiverer og laster siden på nytt. «Senere» lar oppdateringen vente.
 4. Første installasjon laster ikke siden på nytt. Hvis en annen fane aktiverer en oppdatering, lastes en pågående runde heller ikke automatisk på nytt.

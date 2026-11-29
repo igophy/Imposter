@@ -218,6 +218,10 @@ export function wordsFor(category) {
   return WORD_BANK[category] ? [...WORD_BANK[category]] : [];
 }
 
+export function categoriesForWord(word) {
+  return Object.keys(WORD_BANK).filter((category) => WORD_BANK[category].includes(word));
+}
+
 export function drawWord(category, previous = [], random = Math.random) {
   const words = wordsFor(category);
   if (!words.length) throw new Error("Velg en gyldig kategori.");

@@ -91,6 +91,7 @@
         </div>
         <div class="spacer"></div>
         <button id="confirmPlayerBtn" type="button">Jeg er klar</button>
+        <button class="ghost" type="button" data-end-round>Avslutt runden</button>
       </section>
       <section id="reveal" class="screen" aria-labelledby="revealTitle" hidden>
         <div class="topline">
@@ -110,6 +111,7 @@
           Hemmeligheten skjules når du slipper, bytter app eller flytter fokus fra hold-knappen.
         </p>
         <button id="nextPlayerBtn" class="success" type="button" hidden>Neste spiller</button>
+        <button class="ghost" type="button" data-end-round>Avslutt runden</button>
       </section>
       <section id="play" class="screen" aria-labelledby="playTitle" hidden>
         <div class="topline">
@@ -124,7 +126,7 @@
           bløffer.
         </p>
         <div class="card stack center">
-          <label for="timerSelect">Tidsur for diskusjonen</label
+          <label for="timerSelect">Tidsur for denne runden</label
           ><select id="timerSelect">
             <option value="0">Uten tidsur</option>
             <option value="60">1 minutt</option>
@@ -144,7 +146,9 @@
         <button id="goToVoteBtn" type="button">Gå til avstemning</button>
         <div class="row">
           <button class="ghost" type="button" data-rules>Spilleregler</button
-          ><button id="endRoundBtn" class="ghost" type="button">Avslutt runden</button>
+          ><button id="endRoundBtn" class="ghost" type="button" data-end-round>
+            Avslutt runden
+          </button>
         </div>
       </section>
       <section id="vote" class="screen" aria-labelledby="voteTitle" hidden>
@@ -159,10 +163,14 @@
           <legend class="sr-only">Gruppens mistenkte</legend>
           <div id="votePlayers" class="stack"></div>
         </fieldset>
-        <p id="voteProgress" class="small" role="status"></p>
         <div class="spacer"></div>
-        <button id="showResultBtn" type="button" disabled>Bekreft valget og vis fasit</button
-        ><button id="backToPlayBtn" class="secondary" type="button">Tilbake til diskusjonen</button>
+        <div class="vote-actions stack">
+          <p id="voteProgress" class="small" role="status"></p>
+          <button id="showResultBtn" type="button" disabled>Bekreft valget og vis fasit</button
+          ><button id="backToPlayBtn" class="secondary" type="button">
+            Tilbake til diskusjonen
+          </button>
+        </div>
       </section>
       <section id="result" class="screen" aria-labelledby="resultTitle" hidden>
         <div class="topline">
@@ -256,7 +264,9 @@
         Runden avsluttes uten å vise ord eller roller. Navn og oppsett beholdes til neste runde.
       </p>
       <button id="confirmEndRoundBtn" type="button">Avslutt runden</button
-      ><button class="secondary" type="button" data-close-dialog>Fortsett å spille</button>
+      ><button class="secondary" type="button" data-close-dialog autofocus>
+        Fortsett å spille
+      </button>
     </dialog>
     <aside id="appMessage" class="app-message" role="status" hidden>
       <strong id="appMessageTitle"></strong>
