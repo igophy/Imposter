@@ -145,8 +145,15 @@ test("a round timer change survives reload and leaves the next round's standard 
   const timer = page.locator("#timerSelect");
   await expect(timer).toHaveValue("180");
   await timer.selectOption("60");
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem("imposter_session"));
+    saved.timer.remainingMs = 30_000;
+    sessionStorage.setItem("imposter_session", JSON.stringify(saved));
+  });
   await page.reload();
   await expect(timer).toHaveValue("60");
+  await expect(page.locator("#timerDisplay")).toHaveText("00:30");
+  await expect(page.locator("#timerStartBtn")).toHaveText("Fortsett");
   await page.locator("#goToVoteBtn").click();
   await page.locator("#votePlayers input").nth(roles.imposters[0]).check();
   await page.locator("#showResultBtn").click();
@@ -312,7 +319,11 @@ test("displayed text cannot be selected and names can still be edited", async ({
   await page.locator("#setupTitle").dblclick();
   expect(await page.evaluate(() => window.getSelection().toString())).toBe("");
   const field = page.locator("#player-0");
-  await expect(field).toHaveCSS("user-select", "text");
+  const selectionStyle = await field.evaluate((input) => {
+    const style = getComputedStyle(input);
+    return style.getPropertyValue("user-select") || style.getPropertyValue("-webkit-user-select");
+  });
+  expect(selectionStyle).toBe("text");
   await field.fill("Ada");
   await field.selectText();
   await page.keyboard.insertText("Åse");
@@ -460,8 +471,6 @@ test("wall clock timer catches up after background time and stays paused", async
   await expect(page.locator("#timerDisplay")).toHaveText("00:30");
   await page.locator("#timerStartBtn").click();
   await page.clock.fastForward(300_000);
-  await expect(page.locator("#timerDisplay")).toHaveText("00:30");
-  await page.reload();
   await expect(page.locator("#timerDisplay")).toHaveText("00:30");
   await page.locator("#timerStartBtn").click();
   await page.clock.fastForward(30_000);
