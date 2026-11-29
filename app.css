@@ -44,6 +44,9 @@ html {
 }
 body {
   margin: 0;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   min-height: 100vh;
   min-height: 100svh;
   font-family: var(--heading-font);
@@ -90,6 +93,7 @@ main {
 .header-actions {
   display: flex;
   gap: 8px;
+  margin-inline-start: auto;
 }
 .round-header {
   position: sticky;
@@ -100,13 +104,8 @@ main {
 }
 .round-header .compact {
   flex-shrink: 0;
+  margin-inline-start: auto;
   max-width: 55%;
-}
-.round-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
 }
 .badge {
   display: inline-flex;
@@ -183,6 +182,11 @@ select {
   color: var(--text);
   padding: 14px 15px;
   font-size: 1rem;
+}
+input:is([type="text"], [type="number"]) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 button {
   width: 100%;
