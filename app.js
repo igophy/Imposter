@@ -112,13 +112,19 @@ function showScreen(id, focus = true) {
   syncWakeLock();
 }
 
+function clampImposterCount() {
+  const playerCount = $("playerCount");
+  const imposters = $("imposterCount");
+  if (playerCount.value && playerCount.validity.valid && imposters.validity.rangeOverflow)
+    imposters.value = imposters.max;
+}
+
 function updateSetup({ clampImposters = true } = {}) {
   const count = Number($("playerCount").value);
   if (Number.isInteger(count) && count >= 3 && count <= 15) {
     const max = getMaxImposters(count);
     $("imposterCount").max = String(max);
-    if (clampImposters && Number($("imposterCount").value) > max)
-      $("imposterCount").value = String(max);
+    if (clampImposters) clampImposterCount();
     $("imposterHelp").textContent =
       max === 1
         ? "Med 3–6 spillere brukes én impostor."
@@ -474,7 +480,7 @@ function openDialog(id) {
 
 function bindEvents() {
   $("playerCount").addEventListener("input", () => updateSetup({ clampImposters: false }));
-  $("playerCount").addEventListener("change", () => updateSetup());
+  $("playerCount").addEventListener("change", clampImposterCount);
   $("categorySelect").addEventListener("change", () => updateSetup({ clampImposters: false }));
   $("goToNamesBtn").addEventListener("click", goToNames);
   $("backToSetupBtn").addEventListener("click", () => showScreen("setup"));

@@ -27,8 +27,7 @@ async function update(page) {
 }
 
 test("an existing classic worker can install the update before any page refresh", async ({
-  page,
-  context
+  page
 }) => {
   const site = await testSite({ legacy: true });
   try {
@@ -58,7 +57,7 @@ test("an existing classic worker can install the update before any page refresh"
     await page.waitForLoadState("load");
     await expect(page.locator("#appVersion")).toContainText("test-2");
     expect(await page.evaluate(() => caches.keys())).not.toContain("impostor-shell-legacy");
-    await context.setOffline(true);
+    await site.close();
     await page.reload();
     await newGroup(page);
     await expect(page.locator("#handoff")).toBeVisible();
@@ -68,8 +67,7 @@ test("an existing classic worker can install the update before any page refresh"
 });
 
 test("first installation does not reload and a complete round works offline under a subpath", async ({
-  page,
-  context
+  page
 }) => {
   const site = await testSite();
   try {
@@ -80,7 +78,9 @@ test("first installation does not reload and a complete round works offline unde
     await page.goto(site.url);
     await installed(page);
     expect(navigations).toBe(1);
-    await context.setOffline(true);
+    await expect(page.locator("#appMessage")).toBeHidden();
+    // Cut the connection to the origin without bypassing the service worker's fetch events.
+    await site.close();
     await page.reload();
     await newGroup(page);
     const roles = await dealRoles(page);
@@ -97,8 +97,7 @@ test("first installation does not reload and a complete round works offline unde
 });
 
 test("updates wait through an active round, respect Later and preserve unrelated caches", async ({
-  page,
-  context
+  page
 }) => {
   const site = await testSite();
   try {
@@ -138,7 +137,7 @@ test("updates wait through an active round, respect Later and preserve unrelated
     expect(keys).toContain("other-app-cache");
     expect(keys).toContain("impostor-shell-test-2");
     expect(keys).not.toContain("impostor-shell-test-1");
-    await context.setOffline(true);
+    await site.close();
     await page.reload();
     await expect(page.locator("#resultTitle")).toHaveText("Spillerne vant!");
   } finally {
@@ -146,10 +145,7 @@ test("updates wait through an active round, respect Later and preserve unrelated
   }
 });
 
-test("failed precache retains the installed version and its offline assets", async ({
-  page,
-  context
-}) => {
+test("failed precache retains the installed version and its offline assets", async ({ page }) => {
   const site = await testSite();
   try {
     await page.goto(site.url);
@@ -158,7 +154,7 @@ test("failed precache retains the installed version and its offline assets", asy
     expect(await update(page)).toBe("redundant");
     await expect(page.locator("#appMessage")).toBeHidden();
     expect(await page.evaluate(() => caches.keys())).toContain("impostor-shell-test-1");
-    await context.setOffline(true);
+    await site.close();
     await page.reload();
     await expect(page.locator("#appVersion")).toContainText("test-1");
     await newGroup(page);

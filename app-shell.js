@@ -134,9 +134,14 @@ export function createAppShell({ local, isRoundActive, toast }) {
   function watchWorker(worker) {
     if (!worker) return;
     const changed = () => {
-      if (worker.state === "installed" && navigator.serviceWorker.controller) {
+      const controller = navigator.serviceWorker.controller;
+      if (worker.state === "installed" && controller && worker !== controller) {
         waitingWorker = worker;
         updateDismissed = false;
+        stateChanged();
+      } else if (worker.state === "redundant" && waitingWorker === worker) {
+        waitingWorker = null;
+        if (messageKind === "update") hideMessage();
         stateChanged();
       }
     };
@@ -150,10 +155,7 @@ export function createAppShell({ local, isRoundActive, toast }) {
       registration = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
       registration.addEventListener("updatefound", () => watchWorker(registration.installing));
       watchWorker(registration.installing);
-      if (registration.waiting) {
-        waitingWorker = registration.waiting;
-        stateChanged();
-      }
+      watchWorker(registration.waiting);
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (applyingUpdate) return window.location.reload();
         if (hadController) {

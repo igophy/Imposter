@@ -30,6 +30,7 @@ export async function dealRoles(page, count = 4) {
 export async function testSite({ legacy = false } = {}) {
   let version = "1";
   let failAsset = null;
+  let closing;
   const prefix = "/Imposter/";
   const server = http.createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname;
@@ -74,9 +75,12 @@ export async function testSite({ legacy = false } = {}) {
       failAsset = failing;
       legacy = false;
     },
-    async close() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
+    close() {
+      if (!closing) {
+        closing = new Promise((resolve) => server.close(resolve));
+        server.closeAllConnections();
+      }
+      return closing;
     }
   };
 }
