@@ -54,6 +54,23 @@ test("invalid counts and indistinguishable names are rejected", () => {
   ]);
 });
 
+test("mixed rounds give a real category and keep it across refresh, including older saves", () => {
+  const setup = { players: names(4), imposterCount: 1, category: "Blandet", word: "Iskrem" };
+  const round = createRound(setup, () => 0.99);
+  assert.equal(round.category, "Blandet");
+  assert.equal(round.hintCategory, "Mat");
+  assert.equal(createRound({ ...setup, word: "Pizza" }).hintCategory, "Mat");
+  assert.equal(createRound({ ...setup, category: "Barn/familie" }).hintCategory, "Barn/familie");
+
+  const { hintCategory, ...olderRound } = round;
+  const timer = createTimer(120);
+  assert.equal(restoreSession({ schema: 1, round, timer }).round.hintCategory, hintCategory);
+  assert.equal(
+    restoreSession({ schema: 1, round: olderRound, timer }).round.hintCategory,
+    "Barn/familie"
+  );
+});
+
 test("all imposters must be identified; duplicate and partial votes cannot reveal results", () => {
   const round = makeRound(10, 3);
   assert.equal(roundResult(round, [...round.imposterIndexes]).playersWin, true);

@@ -112,15 +112,20 @@ function showScreen(id, focus = true) {
   syncWakeLock();
 }
 
-function updateSetup() {
+function updateSetup({ clampImposters = true } = {}) {
   const count = Number($("playerCount").value);
-  const max = getMaxImposters(count);
-  $("imposterCount").max = String(max);
-  if (Number($("imposterCount").value) > max) $("imposterCount").value = String(max);
-  $("imposterHelp").textContent =
-    max === 1
-      ? "Med 3–6 spillere brukes én impostor."
-      : `Med ${count} spillere kan dere bruke opptil ${max} impostorer.`;
+  if (Number.isInteger(count) && count >= 3 && count <= 15) {
+    const max = getMaxImposters(count);
+    $("imposterCount").max = String(max);
+    if (clampImposters && Number($("imposterCount").value) > max)
+      $("imposterCount").value = String(max);
+    $("imposterHelp").textContent =
+      max === 1
+        ? "Med 3–6 spillere brukes én impostor."
+        : `Med ${count} spillere kan dere bruke opptil ${max} impostorer.`;
+  } else {
+    $("imposterHelp").textContent = "Velg mellom 3 og 15 spillere.";
+  }
   $("wordCount").textContent =
     `${wordsFor($("categorySelect").value).length} ord. Ingen gjentakelser før kategorien er brukt opp.`;
   const canQuickStart = savedPlayers.length === count && count >= 3;
@@ -250,7 +255,7 @@ function showSecret(mode) {
   hasSeenSecret = true;
   const isImposter = round.imposterIndexes.includes(round.currentIndex);
   const category = secretText("p", "Kategori: ");
-  category.append(secretText("strong", round.category));
+  category.append(secretText("strong", round.hintCategory));
   // Both roles share identical styling and card dimensions. Names are always text.
   $("secretBox").replaceChildren(
     secretText("p", `${round.players[round.currentIndex]}, ${isImposter ? "du er" : "ordet er"}`),
@@ -306,7 +311,7 @@ function nextPlayer() {
 
 function renderDiscussion() {
   $("starterName").textContent = round.players[round.starterIndex];
-  $("categoryBadge").textContent = round.category;
+  $("categoryBadge").textContent = round.hintCategory;
   $("playRound").textContent = `Runde ${round.number}`;
   $("timerSelect").value = String(timer.duration);
   renderTimer();
@@ -358,11 +363,9 @@ function toggleTimer() {
 }
 
 function setTimer(duration) {
-  if (!TIMER_OPTIONS.includes(duration)) return;
+  if (round?.phase !== "play" || !TIMER_OPTIONS.includes(duration)) return;
   clearInterval(timerInterval);
   timer = createTimer(duration);
-  defaultDuration = duration;
-  local.write("imposter_timer", duration);
   saveSession();
   renderTimer();
 }
@@ -427,7 +430,7 @@ function renderResult() {
   $("resultRoleLabel").textContent =
     round.imposterCount === 1 ? "Impostoren var" : "Impostorene var";
   $("resultSuspects").textContent = `Dere valgte: ${result.suspects.join(", ")}`;
-  $("resultCategory").textContent = round.category;
+  $("resultCategory").textContent = round.hintCategory;
   $("resultRound").textContent = `Runde ${round.number}`;
 }
 
@@ -470,8 +473,9 @@ function openDialog(id) {
 }
 
 function bindEvents() {
-  $("playerCount").addEventListener("input", updateSetup);
-  $("categorySelect").addEventListener("change", updateSetup);
+  $("playerCount").addEventListener("input", () => updateSetup({ clampImposters: false }));
+  $("playerCount").addEventListener("change", () => updateSetup());
+  $("categorySelect").addEventListener("change", () => updateSetup({ clampImposters: false }));
   $("goToNamesBtn").addEventListener("click", goToNames);
   $("backToSetupBtn").addEventListener("click", () => showScreen("setup"));
   $("quickStartBtn").addEventListener("click", () =>
@@ -588,7 +592,9 @@ function bindEvents() {
     $("settingsDialog").close();
     shell.checkForUpdates();
   });
-  $("endRoundBtn").addEventListener("click", () => openDialog("endRoundDialog"));
+  document.querySelectorAll("[data-end-round]").forEach((button) => {
+    button.addEventListener("click", () => openDialog("endRoundDialog"));
+  });
   $("confirmEndRoundBtn").addEventListener("click", () => {
     clearInterval(timerInterval);
     round = null;
@@ -627,7 +633,6 @@ function init() {
     $("playerCount").value = String(round.players.length);
     $("imposterCount").value = String(round.imposterCount);
     $("categorySelect").value = round.category;
-    if (!local.available) defaultDuration = timer.duration;
     updateSetup();
     if (["handoff", "reveal"].includes(round.phase)) prepareHandoff();
     else {

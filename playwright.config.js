@@ -1,4 +1,11 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
+
+const chromiumLaunchOptions = process.env.IMPOSTOR_CHROMIUM_PATH
+  ? {
+      executablePath: process.env.IMPOSTOR_CHROMIUM_PATH,
+      args: ["--no-sandbox", "--disable-gpu", "--no-zygote"]
+    }
+  : {};
 
 export default defineConfig({
   testDir: "./tests/browser",
@@ -10,19 +17,14 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
-    trace: "retain-on-failure",
-    launchOptions: process.env.IMPOSTOR_CHROMIUM_PATH
-      ? {
-          executablePath: process.env.IMPOSTOR_CHROMIUM_PATH,
-          args: ["--no-sandbox", "--disable-gpu", "--no-zygote"]
-        }
-      : {}
+    trace: "retain-on-failure"
   },
   projects: [
     {
       name: "mobile-light",
       use: {
         browserName: "chromium",
+        launchOptions: chromiumLaunchOptions,
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
@@ -33,11 +35,16 @@ export default defineConfig({
       name: "small-dark",
       use: {
         browserName: "chromium",
+        launchOptions: chromiumLaunchOptions,
         viewport: { width: 320, height: 568 },
         isMobile: true,
         hasTouch: true,
         colorScheme: "dark"
       }
+    },
+    {
+      name: "iphone-webkit",
+      use: { ...devices["iPhone 13"], browserName: "webkit" }
     }
   ],
   webServer: {

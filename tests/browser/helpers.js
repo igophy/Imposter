@@ -59,8 +59,6 @@ export async function testSite({ legacy = false } = {}) {
       `;
       if (resource === "/app-info.js")
         body = String(body).replace(/version: "[^"]+"/, `version: "test-${version}"`);
-      // A unique top-level source also makes update checks deterministic across browsers.
-      if (resource === "/sw.js") body = String(body) + `\n// test deployment ${version}\n`;
       response.writeHead(200, { "Content-Type": asset.type, "Cache-Control": "no-store" });
       response.end(body);
     } catch {
