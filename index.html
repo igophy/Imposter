@@ -80,9 +80,9 @@
         </form>
       </section>
       <section id="handoff" class="screen" aria-labelledby="handoffTitle" hidden>
-        <div class="topline">
-          <span class="badge" id="progressBadge">1 / 4</span
-          ><span class="badge">Hemmeligheten er skjult</span>
+        <div class="topline round-header">
+          <span class="badge" id="progressBadge">1 / 4</span>
+          <button class="secondary compact" type="button" data-end-round>Avslutt runden</button>
         </div>
         <div class="stack center">
           <h2 id="handoffTitle" tabindex="-1">Gi telefonen til</h2>
@@ -91,11 +91,11 @@
         </div>
         <div class="spacer"></div>
         <button id="confirmPlayerBtn" type="button">Jeg er klar</button>
-        <button class="ghost" type="button" data-end-round>Avslutt runden</button>
       </section>
       <section id="reveal" class="screen" aria-labelledby="revealTitle" hidden>
-        <div class="topline">
-          <span class="badge">🤫 Kun for deg</span><span class="badge" id="revealProgress"></span>
+        <div class="topline round-header">
+          <span class="badge" id="revealProgress"></span>
+          <button class="secondary compact" type="button" data-end-round>Avslutt runden</button>
         </div>
         <h2 id="revealTitle" class="center" tabindex="-1">Se i skjul</h2>
         <div class="secret" id="secretBox" aria-live="polite" aria-atomic="true">
@@ -111,11 +111,15 @@
           Hemmeligheten skjules når du slipper, bytter app eller flytter fokus fra hold-knappen.
         </p>
         <button id="nextPlayerBtn" class="success" type="button" hidden>Neste spiller</button>
-        <button class="ghost" type="button" data-end-round>Avslutt runden</button>
       </section>
       <section id="play" class="screen" aria-labelledby="playTitle" hidden>
-        <div class="topline">
-          <span class="badge" id="playRound"></span><span class="badge" id="categoryBadge"></span>
+        <div class="topline round-header">
+          <div class="round-meta">
+            <span class="badge" id="playRound"></span><span class="badge" id="categoryBadge"></span>
+          </div>
+          <button id="endRoundBtn" class="secondary compact" type="button" data-end-round>
+            Avslutt runden
+          </button>
         </div>
         <div class="card center stack">
           <h2 id="playTitle" class="subheading" tabindex="-1">Denne spilleren begynner</h2>
@@ -144,15 +148,13 @@
         </div>
         <div class="spacer"></div>
         <button id="goToVoteBtn" type="button">Gå til avstemning</button>
-        <div class="row">
-          <button class="ghost" type="button" data-rules>Spilleregler</button
-          ><button id="endRoundBtn" class="ghost" type="button" data-end-round>
-            Avslutt runden
-          </button>
-        </div>
+        <button class="ghost" type="button" data-rules>Spilleregler</button>
       </section>
       <section id="vote" class="screen" aria-labelledby="voteTitle" hidden>
-        <span class="badge">🗳️ Avstemning</span>
+        <div class="topline round-header">
+          <span class="badge">🗳️ Avstemning</span>
+          <button class="secondary compact" type="button" data-end-round>Avslutt runden</button>
+        </div>
         <h2 id="voteTitle" tabindex="-1">Hvem mistenker dere?</h2>
         <p id="voteInstructions"></p>
         <p class="small">
@@ -200,7 +202,7 @@
       </section>
     </main>
     <dialog id="rulesDialog" aria-labelledby="rulesTitle">
-      <h2 id="rulesTitle">Slik spiller dere</h2>
+      <h2 id="rulesTitle" tabindex="-1" autofocus>Slik spiller dere</h2>
       <ol class="rules-list">
         <li>
           <strong>Del ut roller.</strong> Send telefonen rundt. Alle får samme ord, bortsett fra
@@ -230,7 +232,7 @@
       <button type="button" data-close-dialog>Skjønner!</button>
     </dialog>
     <dialog id="settingsDialog" aria-labelledby="settingsTitle">
-      <h2 id="settingsTitle">Innstillinger</h2>
+      <h2 id="settingsTitle" tabindex="-1" autofocus>Innstillinger</h2>
       <label for="themeSelect">Utseende</label
       ><select id="themeSelect">
         <option value="auto">Følg enheten</option>

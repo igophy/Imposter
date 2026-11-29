@@ -19,9 +19,12 @@ for (const [count, imposters] of [
     await page.locator("#goToVoteBtn").click();
     await expect(page.locator("#showResultBtn")).toBeDisabled();
     if (count === 15) {
+      const end = page.locator("#vote [data-end-round]");
+      await expect(end).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#voteProgress")).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#showResultBtn")).toBeInViewport({ ratio: 1 });
       await page.locator("#votePlayers input").last().scrollIntoViewIfNeeded();
+      await expect(end).toBeInViewport({ ratio: 1 });
       await expect(page.locator("#showResultBtn")).toBeInViewport({ ratio: 1 });
     }
     for (const index of roles.imposters)
@@ -77,23 +80,37 @@ test("a mixed round shows the drawn category, including after refresh", async ({
   await expect(page.locator("#secretBox strong")).toHaveText("Mat");
 });
 
-test("the host can cancel or end a round during role handoff and reveal", async ({ page }) => {
+test("the host can reach the end button from every active screen", async ({ page }) => {
   await page.goto("/");
   await newGroup(page, 3, 1, ["Ada"]);
   const dialog = page.locator("#endRoundDialog");
   const resume = dialog.getByRole("button", { name: "Fortsett å spille" });
-  await page.locator("#handoff [data-end-round]").click();
+  const end = (screen) => page.locator(`${screen} [data-end-round]`);
+  await expect(end("#handoff")).toBeInViewport({ ratio: 1 });
+  await end("#handoff").click();
   await expect(dialog).toBeVisible();
   await expect(resume).toBeFocused();
   await resume.click();
   await expect(page.locator("#handoffName")).toHaveText("Ada");
 
   await page.locator("#confirmPlayerBtn").click();
+  await expect(end("#reveal")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#toggleRevealBtn")).toBeInViewport({ ratio: 1 });
   await page.locator("#toggleRevealBtn").click();
   await expect(page.locator("#secretBox .secret-word")).toBeVisible();
-  await page.locator("#reveal [data-end-round]").click();
+  await end("#reveal").click();
   await expect(dialog).toBeVisible();
   await expect(page.locator("#secretBox .secret-word")).toHaveCount(0);
+  await resume.click();
+  await expect(page.locator("#nextPlayerBtn")).toBeInViewport({ ratio: 1 });
+  await page.locator("#nextPlayerBtn").click();
+  await dealRoles(page, 2);
+  await expect(end("#play")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#goToVoteBtn")).toBeInViewport({ ratio: 1 });
+  await page.locator("#goToVoteBtn").click();
+  await expect(end("#vote")).toBeInViewport({ ratio: 1 });
+  await end("#vote").tap();
+  await expect(dialog).toBeVisible();
   await page.locator("#confirmEndRoundBtn").click();
   await expect(page.locator("#setup")).toBeVisible();
   await page.reload();
@@ -123,7 +140,7 @@ test("a round timer change survives reload and leaves the next round's standard 
   await expect(timer).toHaveValue("180");
 });
 
-test("mobile touch surfaces suppress double-tap zoom and allow pinch zoom", async ({ page }) => {
+test("a second nearby finger tap cancels the browser gesture", async ({ page }) => {
   await page.goto("/");
   for (const selector of ["html", "#secretBox", "#settingsDialog", "#holdRevealBtn"]) {
     await expect(page.locator(selector)).toHaveCSS("touch-action", "manipulation");
@@ -132,9 +149,89 @@ test("mobile touch surfaces suppress double-tap zoom and allow pinch zoom", asyn
   const scale = await page.evaluate(() => visualViewport.scale);
   const x = heading.x + heading.width / 2;
   const y = heading.y + heading.height / 2;
+  await page.evaluate(() => {
+    const cancellations = [];
+    window.touchCancellations = cancellations;
+    window.addEventListener("touchend", (event) => cancellations.push(event.defaultPrevented));
+  });
   await page.touchscreen.tap(x, y);
   await page.touchscreen.tap(x, y);
+  expect(await page.evaluate(() => window.touchCancellations)).toEqual([false, true]);
   expect(await page.evaluate(() => visualViewport.scale)).toBe(scale);
+});
+
+test("the touch guard leaves drags, pinches and separate taps alone", async ({ page }) => {
+  await page.goto("/");
+  const cancellations = await page.locator("#setupTitle").evaluate((target) => {
+    const first = { identifier: 1, clientX: 20, clientY: 20 };
+    const second = { identifier: 2, clientX: 90, clientY: 20 };
+    const moved = { ...second, clientX: 140 };
+    const dispatch = (type, touches, changedTouches = touches) => {
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        touches,
+        changedTouches
+      });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const tap = (touch) => {
+      dispatch("touchstart", [touch]);
+      return dispatch("touchend", [], [touch]);
+    };
+
+    const separate = [tap(first), tap(second)];
+    dispatch("touchstart", [second]);
+    const drag = dispatch("touchmove", [moved]);
+    const dragEnd = dispatch("touchend", [], [second]);
+    const afterDrag = tap(second);
+    dispatch("touchstart", [second]);
+    const pinch = dispatch("touchstart", [second, first], [first]);
+    const pinchEnd = dispatch("touchend", [], [second, first]);
+    return [...separate, drag, dragEnd, afterDrag, pinch, pinchEnd, tap(second)];
+  });
+  expect(cancellations).toEqual(Array(8).fill(false));
+});
+
+test("a repeated tap can hide an exposed role immediately", async ({ page }) => {
+  await page.goto("/");
+  await newGroup(page, 3);
+  await page.locator("#confirmPlayerBtn").click();
+  const toggle = page.locator("#toggleRevealBtn");
+  await toggle.click();
+  await expect(page.locator("#secretBox .secret-word")).toBeVisible();
+  const secondTapWasCancelled = await toggle.evaluate((target) => {
+    const touch = { identifier: 1, clientX: 20, clientY: 20 };
+    const tap = () => {
+      target.dispatchEvent(
+        Object.assign(new Event("touchstart", { bubbles: true, cancelable: true }), {
+          touches: [touch]
+        })
+      );
+      return !target.dispatchEvent(
+        Object.assign(new Event("touchend", { bubbles: true, cancelable: true }), {
+          touches: [],
+          changedTouches: [touch]
+        })
+      );
+    };
+    tap();
+    return tap();
+  });
+  expect(secondTapWasCancelled).toBe(true);
+  await expect(page.locator("#secretBox .secret-word")).toHaveCount(0);
+});
+
+test("settings and rules start at their headings after a mobile tap", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#setup [data-settings]").tap();
+  await expect(page.locator("#settingsTitle")).toBeFocused();
+  await expect(page.locator("#themeSelect")).toHaveValue("auto");
+  await page.locator("#themeSelect").selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.locator("#settingsDialog [data-close-dialog]").click();
+  await page.locator("#setup [data-rules]").tap();
+  await expect(page.locator("#rulesTitle")).toBeFocused();
+  expect(await page.locator("#rulesDialog").evaluate((dialog) => dialog.scrollTop)).toBe(0);
 });
 
 test("draft names survive back navigation and group size changes", async ({ page }) => {

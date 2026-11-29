@@ -85,6 +85,23 @@ main {
   gap: 10px;
   flex-wrap: wrap;
 }
+.round-header {
+  position: sticky;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  z-index: 2;
+  flex-wrap: nowrap;
+  background: var(--paper);
+}
+.round-header .compact {
+  flex-shrink: 0;
+  max-width: 55%;
+}
+.round-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
 .badge {
   display: inline-flex;
   border-radius: 999px;
@@ -331,10 +348,14 @@ fieldset {
 .vote-choice span {
   min-width: 0;
 }
-.vote-actions {
+.vote-actions,
+#nextPlayerBtn,
+#goToVoteBtn {
   position: sticky;
   bottom: env(safe-area-inset-bottom, 0px);
   z-index: 1;
+}
+.vote-actions {
   padding-top: 12px;
   border-top: 1px solid var(--border);
   background: var(--paper);
@@ -408,6 +429,11 @@ dialog::backdrop {
   }
   .badge {
     font-size: 0.73rem;
+  }
+}
+@media (max-height: 740px) {
+  .secret {
+    height: clamp(165px, 36svh, 260px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
