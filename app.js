@@ -478,7 +478,73 @@ function openDialog(id) {
   $(id).showModal();
 }
 
+function bindTouchZoom() {
+  const tapInterval = 350;
+  const touchDistance = (first, second) =>
+    Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+  const passiveCapture = { capture: true, passive: true };
+  let start;
+  let lastTap;
+
+  function resetTaps() {
+    start = null;
+    lastTap = null;
+  }
+
+  document.addEventListener(
+    "touchstart",
+    (event) => {
+      if (event.touches.length === 1) start = { point: event.touches[0], time: event.timeStamp };
+      else resetTaps();
+    },
+    passiveCapture
+  );
+  document.addEventListener(
+    "touchmove",
+    (event) => {
+      if (
+        start &&
+        (event.touches.length !== 1 || touchDistance(start.point, event.touches[0]) > 12)
+      )
+        resetTaps();
+    },
+    passiveCapture
+  );
+  document.addEventListener("touchcancel", resetTaps, passiveCapture);
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      const point = event.changedTouches[0];
+      if (
+        !start ||
+        event.touches.length !== 0 ||
+        !event.cancelable ||
+        !point ||
+        point.identifier !== start.point.identifier ||
+        event.timeStamp - start.time > tapInterval ||
+        touchDistance(start.point, point) > 12
+      ) {
+        resetTaps();
+        return;
+      }
+      const repeated =
+        lastTap &&
+        event.timeStamp - lastTap.time <= tapInterval &&
+        touchDistance(lastTap.point, point) <= 24;
+      start = null;
+      lastTap = { point, time: event.timeStamp };
+      if (!repeated) return;
+
+      // iOS can recognize double-tap zoom even with touch-action: manipulation.
+      event.preventDefault();
+      if (secretVisible && event.composedPath().includes($("toggleRevealBtn"))) hideSecret();
+    },
+    { capture: true, passive: false }
+  );
+}
+
 function bindEvents() {
+  bindTouchZoom();
   $("playerCount").addEventListener("input", () => updateSetup({ clampImposters: false }));
   $("playerCount").addEventListener("change", clampImposterCount);
   $("categorySelect").addEventListener("change", () => updateSetup({ clampImposters: false }));

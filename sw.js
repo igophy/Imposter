@@ -26,7 +26,8 @@ const indexURL = new URL("./index.html", self.registration.scope).href;
 self.addEventListener("install", (event) => {
   // A failed addAll rejects installation and leaves the active worker and its cache intact.
   // Activation is requested by the app only after a round, never during installation.
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)));
+  const requests = Array.from(coreURLs, (url) => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(requests)));
 });
 
 self.addEventListener("activate", (event) => {

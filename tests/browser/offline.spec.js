@@ -99,10 +99,11 @@ test("first installation does not reload and a complete round works offline unde
 test("updates wait through an active round, respect Later and preserve unrelated caches", async ({
   page
 }) => {
-  const site = await testSite();
+  const site = await testSite({ cacheControl: "max-age=600" });
   try {
     await page.goto(site.url);
     await installed(page);
+    await expect(page).toHaveTitle("Impostor test-1");
     await page.evaluate(async () => {
       const cache = await caches.open("other-app-cache");
       await cache.put("/other-app", new Response("keep me"));
@@ -133,6 +134,7 @@ test("updates wait through an active round, respect Later and preserve unrelated
     await reload;
     await page.waitForLoadState("load");
     await expect(page.locator("#appVersion")).toContainText("test-2");
+    await expect(page).toHaveTitle("Impostor test-2");
     const keys = await page.evaluate(() => caches.keys());
     expect(keys).toContain("other-app-cache");
     expect(keys).toContain("impostor-shell-test-2");

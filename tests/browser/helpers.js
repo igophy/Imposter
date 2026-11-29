@@ -27,7 +27,7 @@ export async function dealRoles(page, count = 4) {
   return { imposters, word };
 }
 
-export async function testSite({ legacy = false } = {}) {
+export async function testSite({ legacy = false, cacheControl = "no-store" } = {}) {
   let version = "1";
   let failAsset = null;
   let closing;
@@ -46,9 +46,14 @@ export async function testSite({ legacy = false } = {}) {
     try {
       const asset = await readAsset(resource);
       let body = asset.body;
-      if (legacy && ["/", "/index.html"].includes(resource))
-        body =
-          '<!doctype html><title>Legacy Impostor</title><p>Gammel appversjon</p><script>navigator.serviceWorker.register("./sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload())</script>';
+      if (["/", "/index.html"].includes(resource)) {
+        body = legacy
+          ? '<!doctype html><title>Legacy Impostor</title><p>Gammel appversjon</p><script>navigator.serviceWorker.register("./sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload())</script>'
+          : String(body).replace(
+              "<title>Impostor</title>",
+              `<title>Impostor test-${version}</title>`
+            );
+      }
       if (legacy && resource === "/sw.js")
         body = `
         const CACHE = "impostor-shell-legacy";
@@ -60,7 +65,7 @@ export async function testSite({ legacy = false } = {}) {
       `;
       if (resource === "/app-info.js")
         body = String(body).replace(/version: "[^"]+"/, `version: "test-${version}"`);
-      response.writeHead(200, { "Content-Type": asset.type, "Cache-Control": "no-store" });
+      response.writeHead(200, { "Content-Type": asset.type, "Cache-Control": cacheControl });
       response.end(body);
     } catch {
       response.writeHead(404);

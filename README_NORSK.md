@@ -12,7 +12,7 @@ Et norsk bløffespill for 3–15 personer som spiller sammen med én telefon. Ap
 
 Med 3–6 spillere brukes én impostor, med 7–9 opptil to og med 10–15 opptil tre. «Ny runde» beholder gjengen og oppsettet; «Endre oppsett» lar dere justere før neste runde.
 
-«Blandet» trekker fra hele ordbanken og viser en kategori ordet tilhører. «Avslutt runden» er tilgjengelig under rolleutdelingen. Endringer på tidsuret i diskusjonen gjelder den runden. Standard tidsur velges i Innstillinger.
+«Blandet» trekker fra hele ordbanken og viser en kategori ordet tilhører. «Avslutt runden» ligger øverst under hele runden. Endringer på tidsuret i diskusjonen gjelder den runden. Standard tidsur velges i Innstillinger.
 
 ## Personvern og gjenopptakelse
 
@@ -60,7 +60,7 @@ Enhetstestene dekker blant annet rolleutdeling ved alle støttede gruppestørrel
 ## Publisering og oppdatering
 
 1. Øk `version` i `app-info.js` når du endrer offlinefilene. GitHub Actions sjekker dette mot basisversjonen i pull requests og ved push til `main`. Publiser alle kildefiler og ikoner samlet. Service workeren beholder klassisk registrering slik at også tidligere installerte utgaver kan hente oppdateringen.
-2. Den nye service workeren laster ned hele offlinepakken. En feil i nedlastingen avviser installasjonen og beholder gjeldende pakke.
+2. Den nye service workeren henter hele offlinepakken fra nett. En feil i nedlastingen avviser installasjonen og beholder gjeldende pakke.
 3. En ferdig nedlastet oppdatering venter. Meldingen vises når ingen runde pågår. Bare et eksplisitt trykk på «Oppdater» aktiverer og laster siden på nytt. «Senere» lar oppdateringen vente.
 4. Første installasjon laster ikke siden på nytt. Hvis en annen fane aktiverer en oppdatering, lastes en pågående runde heller ikke automatisk på nytt.
 5. Kun gamle cacher med appens eget `impostor-shell-`-prefiks ryddes bort. Appen serverer én komplett installert versjon frem til neste blir akseptert.
