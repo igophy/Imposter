@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { wordsFor } from "../../words.js";
-import { dealRoles, newGroup } from "./helpers.js";
+import { dealRoles, fillPlayerNames, newGroup, setPlayerCount } from "./helpers.js";
 
 for (const [count, imposters] of [
   [3, 1],
@@ -12,7 +12,7 @@ for (const [count, imposters] of [
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    await newGroup(page, count, imposters);
+    await newGroup(page, count, imposters, ["Ada"]);
     const roles = await dealRoles(page, count);
     expect(roles.imposters).toHaveLength(imposters);
     await expect(page.locator("#play")).toBeVisible();
@@ -34,29 +34,41 @@ for (const [count, imposters] of [
     await expect(page.locator("#resultWord")).toHaveText(new RegExp(roles.word, "i"));
     await page.locator("#samePlayersBtn").click();
     await expect(page.locator("#handoff")).toBeVisible();
+    await expect(page.locator("#handoffName")).toHaveText("Ada");
     const nextRoles = await dealRoles(page, count);
     expect(nextRoles.word).not.toBe(roles.word);
     expect(errors).toEqual([]);
   });
 }
 
-test("editing the player count adjusts imposters only after the choice is committed", async ({
+test("the player stepper keeps the supported range and adjusts the imposter limit", async ({
   page
 }) => {
   await page.goto("/");
   const players = page.locator("#playerCount");
   const imposters = page.locator("#imposterCount");
-  await players.fill("10");
+  await setPlayerCount(page, 3);
+  await expect(page.locator("#fewerPlayersBtn")).toBeDisabled();
+  await setPlayerCount(page, 10);
   await imposters.fill("3");
-  await players.press("ControlOrMeta+a");
-  await players.pressSequentially("12");
-  await players.press("Tab");
-  await expect(players).toHaveValue("12");
+  await setPlayerCount(page, 12);
+  await expect(players).toHaveText("12");
   await expect(imposters).toHaveValue("3");
-  await players.fill("7");
-  await expect(imposters).toHaveValue("3");
-  await players.press("Tab");
+  await setPlayerCount(page, 7);
   await expect(imposters).toHaveValue("2");
+  await setPlayerCount(page, 15);
+  await expect(page.locator("#morePlayersBtn")).toBeDisabled();
+  await expect(page.locator("#nameInputs input")).toHaveCount(15);
+});
+
+test("rapid taps on plus still add two players", async ({ page }) => {
+  await page.goto("/");
+  const button = page.locator("#morePlayersBtn");
+  const { x, y, width, height } = await button.boundingBox();
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await expect(page.locator("#playerCount")).toHaveText("6");
+  await expect(page.locator("#nameInputs input")).toHaveCount(6);
 });
 
 test("a mixed round shows the drawn category, including after refresh", async ({ page }) => {
@@ -69,7 +81,7 @@ test("a mixed round shows the drawn category, including after refresh", async ({
   );
   await page.goto("/");
   await expect(page.locator("#categorySelect")).toHaveValue("Blandet");
-  await page.locator("#goToNamesBtn").click();
+  await fillPlayerNames(page);
   await page.locator("#startGameBtn").click();
   await page.locator("#confirmPlayerBtn").click();
   await page.locator("#toggleRevealBtn").click();
@@ -114,7 +126,8 @@ test("the host can reach the end button from every active screen", async ({ page
   await page.locator("#confirmEndRoundBtn").click();
   await expect(page.locator("#setup")).toBeVisible();
   await page.reload();
-  await page.locator("#quickStartBtn").click();
+  await expect(page.locator("#player-0")).toHaveValue("Ada");
+  await page.locator("#startGameBtn").click();
   await expect(page.locator("#handoffName")).toHaveText("Ada");
 });
 
@@ -223,6 +236,10 @@ test("a repeated tap can hide an exposed role immediately", async ({ page }) => 
 
 test("settings and rules start at their headings after a mobile tap", async ({ page }) => {
   await page.goto("/");
+  const top = page.locator("#setup .topline");
+  await expect(top.getByRole("button", { name: "Innstillinger" })).toBeInViewport({ ratio: 1 });
+  await expect(top.getByRole("button", { name: "Slik spiller dere" })).toBeInViewport({ ratio: 1 });
+  await expect(top.locator("#roundBadge")).toHaveCount(0);
   await page.locator("#setup [data-settings]").tap();
   await expect(page.locator("#settingsTitle")).toBeFocused();
   await expect(page.locator("#themeSelect")).toHaveValue("auto");
@@ -234,28 +251,50 @@ test("settings and rules start at their headings after a mobile tap", async ({ p
   expect(await page.locator("#rulesDialog").evaluate((dialog) => dialog.scrollTop)).toBe(0);
 });
 
-test("draft names survive back navigation and group size changes", async ({ page }) => {
+test("draft names survive group size changes on the setup screen", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#goToNamesBtn").click();
   await page.locator("#player-0").fill("Åse");
   await page.locator("#player-3").fill("Bjørn");
-  await page.locator("#backToSetupBtn").click();
-  await page.locator("#playerCount").fill("3");
-  await page.locator("#goToNamesBtn").click();
+  await setPlayerCount(page, 3);
   await expect(page.locator("#player-0")).toHaveValue("Åse");
-  await page.locator("#backToSetupBtn").click();
-  await page.locator("#playerCount").fill("4");
-  await page.locator("#goToNamesBtn").click();
+  await expect(page.locator("#player-3")).toHaveCount(0);
+  await setPlayerCount(page, 4);
   await expect(page.locator("#player-3")).toHaveValue("Bjørn");
+});
+
+test("setup requires a name for each player", async ({ page }) => {
+  await page.goto("/");
+  await setPlayerCount(page, 3);
+  await fillPlayerNames(page, ["Ada", "  ", "Åse"]);
+  const empty = page.locator("#player-1");
+  await page.locator("#startGameBtn").click();
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#handoff")).toBeHidden();
+  await expect(page.locator("#setupError")).toHaveText("Skriv inn navn på alle spillerne.");
+  await expect(empty).toHaveAttribute("aria-invalid", "true");
+  await expect(empty).toBeFocused();
+  await empty.fill("Bjørn");
+  await expect(page.locator("#setupError")).toBeHidden();
+  await page.locator("#startGameBtn").click();
+  await expect(page.locator("#handoffName")).toHaveText("Ada");
+});
+
+test("setup prefills players saved by previous versions", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    localStorage.setItem("imposter_players", JSON.stringify(["Ada", "Bjørn", "Åse"]))
+  );
+  await page.reload();
+  await expect(page.locator("#playerCount")).toHaveText("3");
+  await expect(page.locator("#player-2")).toHaveValue("Åse");
+  await expect(page.locator("#setup [type=submit]")).toHaveText("Start spill");
 });
 
 test("duplicate names are rejected and HTML-looking names remain plain text", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#goToNamesBtn").click();
-  await page.locator("#player-0").fill("Ada");
-  await page.locator("#player-1").fill("ada");
+  await fillPlayerNames(page, ["Ada", "ada"]);
   await page.locator("#startGameBtn").click();
-  await expect(page.locator("#toast")).toContainText("ulike navn");
+  await expect(page.locator("#setupError")).toContainText("ulike navn");
   const markup = '<b data-injected="yes">Ada</b>';
   await page.locator("#player-0").fill(markup);
   await page.locator("#player-1").fill("Bjørn");
@@ -373,7 +412,7 @@ test("refresh preserves the round but never reopens a secret", async ({ page }) 
   });
   await page.reload();
   await expect(page.locator("#handoffName")).toHaveText("Åse");
-  await expect(page.locator("#playerCount")).toHaveValue("7");
+  await expect(page.locator("#playerCount")).toHaveText("7");
   await expect(page.locator("#imposterCount")).toHaveValue("2");
   await expect(page.locator("#categorySelect")).toHaveValue("Ting");
   await expect(page.locator("#secretBox .secret-word")).toHaveCount(0);
@@ -403,17 +442,9 @@ test("wall clock timer catches up after background time and stays paused", async
   await expect(page.locator("#timerStartBtn")).toBeDisabled();
 });
 
-test("quick start uses edited names and a partial vote survives refresh", async ({ page }) => {
+test("the result lets players edit their names after a resumed vote", async ({ page }) => {
   await page.goto("/");
   await newGroup(page, 7, 2, ["Ada"]);
-  await dealRoles(page, 7);
-  await page.locator("#endRoundBtn").click();
-  await page.locator("#confirmEndRoundBtn").click();
-  await page.locator("#goToNamesBtn").click();
-  await page.locator("#player-0").fill("Åse");
-  await page.locator("#backToSetupBtn").click();
-  await page.locator("#quickStartBtn").click();
-  await expect(page.locator("#handoffName")).toHaveText("Åse");
   const roles = await dealRoles(page, 7);
   await page.locator("#goToVoteBtn").click();
   await page.locator("#votePlayers input").nth(roles.imposters[0]).check();
@@ -421,6 +452,14 @@ test("quick start uses edited names and a partial vote survives refresh", async 
   await expect(page.locator("#voteProgress")).toHaveText("1 av 2 valgt");
   await expect(page.locator("#votePlayers input").nth(roles.imposters[0])).toBeChecked();
   await expect(page.locator("#showResultBtn")).toBeDisabled();
+  await page.locator("#votePlayers input").nth(roles.imposters[1]).check();
+  await page.locator("#showResultBtn").click();
+  await page.getByRole("button", { name: "Endre spillere" }).click();
+  await expect(page.locator("#playerCount")).toHaveText("7");
+  await expect(page.locator("#player-0")).toHaveValue("Ada");
+  await page.locator("#player-0").fill("Åse");
+  await page.locator("#startGameBtn").click();
+  await expect(page.locator("#handoffName")).toHaveText("Åse");
 });
 
 test("blocked storage still allows a full game", async ({ page }) => {
@@ -472,11 +511,10 @@ test("settings persist and saved group can be forgotten explicitly", async ({ pa
   await expect(page.locator("#timerDisplay")).toHaveText("01:00");
   await page.locator("#endRoundBtn").click();
   await page.locator("#confirmEndRoundBtn").click();
-  await expect(page.locator("#quickStartBtn")).toBeVisible();
+  await expect(page.locator("#player-0")).toHaveValue("Ada");
   await page.locator("#setup [data-settings]").click();
   await page.locator("#forgetPlayersBtn").click();
   await page.reload();
-  await expect(page.locator("#quickStartBtn")).toBeHidden();
-  await page.locator("#goToNamesBtn").click();
+  await expect(page.locator("#playerCount")).toHaveText("4");
   await expect(page.locator("#player-0")).toHaveValue("");
 });

@@ -1,12 +1,23 @@
 import http from "node:http";
 import { readAsset } from "../../scripts/serve.js";
 
+export async function setPlayerCount(page, count) {
+  const current = Number(await page.locator("#playerCount").textContent());
+  const step = page.locator(count > current ? "#morePlayersBtn" : "#fewerPlayersBtn");
+  for (let i = 0; i < Math.abs(count - current); i++) await step.click();
+}
+
+export async function fillPlayerNames(page, names = []) {
+  const fields = await page.locator("#nameInputs input").all();
+  for (const [index, field] of fields.entries())
+    await field.fill(names[index] ?? `Spiller ${index + 1}`);
+}
+
 export async function newGroup(page, count = 4, imposters = 1, names = []) {
-  await page.locator("#playerCount").fill(String(count));
+  await setPlayerCount(page, count);
   await page.locator("#imposterCount").fill(String(imposters));
   await page.locator("#categorySelect").selectOption("Ting");
-  await page.locator("#goToNamesBtn").click();
-  for (let i = 0; i < names.length; i++) await page.locator(`#player-${i}`).fill(names[i]);
+  await fillPlayerNames(page, names);
   await page.locator("#startGameBtn").click();
 }
 

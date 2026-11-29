@@ -4,13 +4,13 @@ Et norsk bløffespill for 3–15 personer som spiller sammen med én telefon. Ap
 
 ## Spille
 
-1. Velg antall spillere, antall impostorer og kategori. Skriv inn navn, eller start direkte med den lagrede gjengen.
+1. Bruk pluss og minus for å velge antall spillere. Fyll inn spillernavn på forsiden, velg antall impostorer og kategori, og trykk «Start spill». Lagrede navn er ferdig utfylt.
 2. Send telefonen til spilleren på skjermen. Hold knappen nede for å se rollen. Alternativt kan rollen vises i åtte sekunder med en egen knapp. Skjul før telefonen sendes videre.
 3. Startspilleren trekkes tilfeldig. Gå med klokken og gi ett kort hint hver, uten å si ordet, deler av det, rim eller oversettelser. Impostorene kjenner bare kategorien.
 4. Diskuter og stem samtidig. Verten markerer like mange mistenkte som det finnes impostorer. Ved uavgjort stemmer gruppen på nytt mellom de aktuelle spillerne.
 5. Bekreft gruppens valg. Spillerne vinner dersom alle impostorene blir funnet. Ellers vinner impostorene. Disse reglene har ingen ekstra gjetterunde.
 
-Med 3–6 spillere brukes én impostor, med 7–9 opptil to og med 10–15 opptil tre. «Ny runde» beholder gjengen og oppsettet; «Endre oppsett» lar dere justere før neste runde.
+Med 3–6 spillere brukes én impostor, med 7–9 opptil to og med 10–15 opptil tre. På resultatskjermen beholder «Ny runde med samme spillere» gjengen og oppsettet. «Endre spillere» åpner forsiden med de gjeldende navnene ferdig utfylt.
 
 «Blandet» trekker fra hele ordbanken og viser en kategori ordet tilhører. «Avslutt runden» ligger øverst under hele runden. Endringer på tidsuret i diskusjonen gjelder den runden. Standard tidsur velges i Innstillinger.
 

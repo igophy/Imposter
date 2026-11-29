@@ -9,6 +9,7 @@
   --primary-hover: #e38b6d;
   --safe: #788c5d;
   --info: #6a9bcc;
+  --invalid: #a34036;
   --border: rgba(20, 20, 19, 0.14);
   --shadow: 0 22px 70px rgba(20, 20, 19, 0.1);
   --heading-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -23,6 +24,7 @@
   --muted: #d6d2c6;
   --safe: #a0b184;
   --info: #8cb3d9;
+  --invalid: #eea199;
   --border: rgba(250, 249, 245, 0.16);
   --shadow: 0 22px 70px rgba(0, 0, 0, 0.28);
 }
@@ -84,6 +86,10 @@ main {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+.header-actions {
+  display: flex;
+  gap: 8px;
 }
 .round-header {
   position: sticky;
@@ -153,9 +159,13 @@ strong {
   color: var(--text);
 }
 label,
-legend {
+legend,
+.setup-label {
   font-size: 0.95rem;
   font-weight: 700;
+}
+.setup-label {
+  color: var(--text);
 }
 input,
 select,
@@ -230,6 +240,29 @@ h2:focus {
   display: grid;
   gap: 12px;
 }
+.setup-form {
+  gap: 18px;
+}
+.player-stepper {
+  display: grid;
+  grid-template-columns: 44px 48px 44px;
+  align-items: center;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.player-stepper button,
+.icon-button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.icon-button {
+  border-radius: 50%;
+}
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -245,13 +278,25 @@ h2:focus {
   font-size: 0.9rem;
   color: var(--muted);
 }
+.setup-error {
+  color: var(--invalid);
+}
 .names {
   display: grid;
-  gap: 15px;
+  gap: 10px;
 }
 .name-field {
   display: grid;
-  gap: 6px;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.name-field input {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.name-field input[aria-invalid="true"] {
+  border-color: var(--invalid);
 }
 .card {
   border-radius: 22px;
